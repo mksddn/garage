@@ -195,6 +195,17 @@ body{font-family:"Inter",Arial,sans-serif;letter-spacing:-.014em;font-optical-si
 @media(max-width:680px){.saving-switch{gap:9px;margin-bottom:14px}.saving-choice{padding:13px 10px;gap:6px;border-radius:12px}.saving-label{font-size:11px;line-height:1.35}.saving-choice strong{font-size:clamp(16px,4.7vw,23px)}.saving-meta{font-size:10px;line-height:1.4}.saving-scenario>summary{padding:13px 12px;gap:9px}.saving-scenario h3,.saving-scenario>summary strong{font-size:13px}.saving-detail{padding:0 12px 8px}.saving-record{font-size:11px}.saving-reason p{font-size:12px}}
 @media(max-width:350px){.saving-switch{grid-template-columns:1fr}.saving-choice{padding:13px}.saving-choice strong{font-size:25px}}
 @media(prefers-reduced-motion:reduce){.saving-choice,.saving-chevron{transition:none}}
+
+/* V56: one explanation per scenario, a flat item list per payment. */
+.saving-scenario>summary{row-gap:7px;column-gap:14px}
+.saving-explanation{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.55;max-width:90ch}
+.saving-detail{padding:0 20px 14px}
+.saving-payment{border-top:1px solid var(--line);padding:10px 0 2px}
+.saving-date{font-size:12px;color:var(--muted);margin:0 0 3px}
+.saving-payment .group-item{padding:8px 0;gap:12px;font-size:13px}
+.saving-payment .group-item:first-child{border-top:0}
+.saving-payment .group-item strong{font-size:13px}
+@media(max-width:680px){.saving-scenario>summary{row-gap:6px;column-gap:9px}.saving-explanation{font-size:12px}.saving-detail{padding:0 12px 10px}.saving-payment .group-item,.saving-payment .group-item strong{font-size:12px}}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -534,16 +545,34 @@ function renderDetail(){const a=paymentGroups();$('detailTitle').textContent=cur
 let avoidMode='a';
 const savingLabels={'АКПП':'Обслуживание АКПП','EGR':'Обслуживание EGR','DPF':'Сажевый фильтр и датчики','Обрыв ремня':'Последствия обрыва ремня','Впуск':'Обслуживание впуска','Кодирование':'Кодирование','Патрубки':'Патрубки наддува'};
 function savingReason(r){return r.avoidSummary||r.reason||''}
+const savingCopy=new Map([
+ ['При ремонте АКПП осенью 2025 года масло заменили повторно; при совмещении работ можно было избежать первой замены масла.','Масло повторно заменили при ремонте АКПП. Можно было совместить работы; фильтр в экономию не входит.'],
+ ['Экономия возможна, если на нулевом ТО впуск не нуждался в очистке.','Очистка на нулевом ТО — если она не требовалась.'],
+ ['Повторная мойка впуска. Устранение утечки вала заслонок требовалось независимо от EGR.','Позже впуск промыли повторно; устранение утечки вала заслонок не учитывается.'],
+ ['Работы выполнены до отключения EGR. При более раннем отключении часть обслуживания могла не потребоваться; оставшийся радиатор всё равно может требовать ремонта.','При более раннем отключении EGR часть обслуживания могла не потребоваться. Ремонт теплообменника всё равно мог быть необходим.'],
+ ['Промывка и очиститель фильтра, который впоследствии удалили.','Фильтр обслуживали до его удаления.'],
+ ['Датчик температуры ОГ заменён до удаления DPF и катализатора; экономия зависит от его функций после изменения выпуска.','Экономия на датчике зависит от его функций после изменения выпуска.'],
+ ['Износ ремня обнаружили в июле 2025 года, а в июле 2026 года он оборвался. При своевременной замене можно было избежать части последующих работ. Стоимость самого ремня и его замены не включена.','Изношенный ремень не заменили вовремя. Обрыв привёл к дополнительным работам; сам ремень и его замена не учитываются.'],
+ ['Сопутствующие работы и материалы в комплексе с ремонтом после обрыва ремня.','Сопутствующие работы и материалы — если связаны с обрывом.'],
+ ['Уплотнения переднего редуктора при демонтаже поддона; экономия возможна, если замена была обусловлена этим демонтажем.','Уплотнения редуктора — если потребовались из-за снятия поддона.'],
+ ['Антихром молдингов — добровольное эстетическое улучшение.',''],
+ ['Лобовое стекло заменено по желанию владельца из-за пескоструя; плёнки, полировка и защита фар — добровольные улучшения.','Стекло заменено по желанию владельца из-за пескоструя.'],
+ ['Перетяжка руля — косметическое обновление салона.','']
+]);
+function savingExplanation(rs){return [...new Set(rs.map(savingReason).filter(Boolean).map(reason=>savingCopy.get(reason)??reason))].filter(Boolean).join(' ')}
+function savingItemName(r){return itemName(r).split(' — ')[0]}
 function renderAvoid(){
  const a=rows(),t=sum(a),aa=a.filter(r=>r.avoid===A),oo=a.filter(r=>r.avoid===O),v=sum(aa),o=sum(oo);
  $('avoidMetrics').innerHTML=`<div class="saving-switch"><button type="button" class="saving-choice" data-avoid-mode="a" aria-pressed="${avoidMode==='a'}"><span class="saving-label">Можно было сэкономить</span><strong class="num">${exact(v)}</strong><span class="saving-meta">До ${pct(v,t)} от всех расходов</span></button><button type="button" class="saving-choice" data-avoid-mode="o" aria-pressed="${avoidMode==='o'}"><span class="saving-label">Необязательные траты</span><strong class="num">${exact(o)}</strong><span class="saving-meta">${pct(o,t)} от всех расходов</span></button><div class="saving-choice saving-rational"><span class="saving-label">Рациональное владение</span><strong class="num">${exact(t-v-o)}</strong><span class="saving-meta">При максимальной экономии</span></div></div>`;
  const selected=avoidMode==='o'?oo:aa, scenarios=new Map();
  for(const r of selected){const k=r.scenario||'Прочее';if(!scenarios.has(k))scenarios.set(k,[]);scenarios.get(k).push(r)}
  $('avoidTable').innerHTML=[...scenarios].sort((a,b)=>sum(b[1])-sum(a[1])).map(([k,rs])=>{
-  const payments=new Map();for(const r of rs){if(!payments.has(r.doc))payments.set(r.doc,{date:r.date,doc:r.doc,reasons:new Map(),items:[]});const p=payments.get(r.doc),reason=savingReason(r);if(!p.reasons.has(reason))p.reasons.set(reason,[]);p.reasons.get(reason).push(r);p.items.push(r)}
-  return `<details class="saving-scenario" data-scenario="${esc(k)}"><summary><h3>${esc(savingLabels[k]||k)}</h3><strong class="num">${exact(sum(rs))}</strong><span class="saving-chevron" aria-hidden="true"></span></summary><div class="saving-detail">${[...payments.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>{const d=recordMap.get(g.doc);return `<div class="saving-reason"><div class="saving-record"><span>${esc(orderDate(d))} · ${esc(docName(d))}</span><strong class="num">${exact(sum(g.items))}</strong></div>${d.kind==='owner'?'':orderOpen(g.doc)}${[...g.reasons].map(([reason,items])=>`${reason?`<p>${esc(reason)}</p>`:''}<div class="saving-items">${items.map(r=>`<div class="group-item"><div><b>${esc(itemName(r))}</b></div><strong class="num">${exact(r.amount)}</strong></div>`).join('')}</div>`).join('')}</div>`}).join('')}</div></details>`
+  const payments=new Map();for(const r of rs){if(!payments.has(r.doc))payments.set(r.doc,[]);payments.get(r.doc).push(r)}
+  const explanation=savingExplanation(rs);
+  return `<details class="saving-scenario" data-scenario="${esc(k)}"><summary><h3>${esc(savingLabels[k]||k)}</h3><strong class="num">${exact(sum(rs))}</strong><span class="saving-chevron" aria-hidden="true"></span>${explanation?`<span class="saving-explanation">${esc(explanation)}</span>`:''}</summary><div class="saving-detail">${[...payments].sort((a,b)=>b[1][0].date.localeCompare(a[1][0].date)).map(([doc,items])=>{const d=recordMap.get(doc);return `<div class="saving-payment"><div class="saving-date">${orderLink(doc,orderDate(d))}</div><div class="saving-items">${items.map(r=>`<div class="group-item"><div><b>${esc(savingItemName(r))}</b></div><strong class="num">${exact(r.amount)}</strong></div>`).join('')}</div></div>`}).join('')}</div></details>`
  }).join('')||'<p class="empty">Нет записей</p>';
 }
+
 function renderExpenses(){let a=rows(),t=sum(a);$('expenseTotal').textContent=exact(t);$('expenseSummaryCards').innerHTML=[[A,'Можно было сэкономить','a','var(--green)'],[O,'Необязательные траты','o','#a98ae2']].map(([status,label,mode,color])=>{const amount=sum(a.filter(r=>r.avoid===status));return `<button type="button" class="expense-summary-card" data-exp="avoid" data-avoid-mode="${mode}" style="--c:${color}"><span class="expense-summary-label"><i></i>${label}</span><strong class="num">${exact(amount)}</strong><span class="expense-summary-meta">${mode==='a'?'До ':''}${pct(amount,t)} от всех расходов</span></button>`}).join('');const dates=a.map(r=>r.date).sort();$('expenseDates').textContent=dates.length?date(dates[0])+' — '+date(dates.at(-1)):'';drawMonthly(a);let g=Object.entries(a.reduce((o,r)=>(o[r.cat]=(o[r.cat]||0)+r.amount,o),{})).sort((a,b)=>b[1]-a[1]);$('categories').innerHTML=g.map(([k,v],i)=>`<button type="button" class="category category-btn" data-cat="${esc(k)}" style="--c:${colors[i%colors.length]}" aria-label="Открыть расходы: ${esc(k)}"><span>${esc(k)} <small class="cat-share">${pct(v,t)}</small></span><strong>${rub(v)}</strong><span class="arrow" aria-hidden="true">›</span><span class="catbar"><i style="width:${t?v/t*100:0}%"></i></span></button>`).join('');renderDetail();renderAvoid()}
 const docName=d=>d.summary||bundles(D.rows.filter(r=>r.doc===d.id)).map(g=>g.name).join(', ')||orderType(d);const months=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];let ds=D.docs.slice().sort((a,b)=>b.date.localeCompare(a.date));function renderHistory(){drawMileage()}
 
