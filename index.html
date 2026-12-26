@@ -674,20 +674,44 @@ function renderIssues(){
   `<button type="button" class="interval panel" aria-expanded="false" aria-controls="intervalLog" data-series="${i}"><span>${name}</span><strong class="num">${km(avg)}</strong><span class="muted">Средний интервал</span></button>`);
  const alerts=Object.keys(statusColors).filter(k=>k!=='Устранено').flatMap(k=>D.issues.filter(x=>x[1]===k)).map(([title,status,desc,label])=>
  `<article class="issue"><div class="issue-state"><i class="status-dot" style="--c:${statusColors[status]}"></i>${esc(status==='Рекомендации по пробегу'?'Проверить при ТО':status)}</div><h4>${esc(title)}</h4><p>${esc(desc)}</p><div class="tiny muted">${issueOrderLink(label)}</div></article>`).join('');
+ const historyLabels=new Map([
+  ['recirc','Замена фильтра рециркуляции'],
+  ['atf','Замена масла АКПП'],
+  ['transfer-oil','Замена масла раздаточной коробки'],
+  ['rear-diff-oil','Замена масла заднего редуктора'],
+  ['front-diff-oil','Замена масла переднего редуктора'],
+  ['brake-fluid','Замена тормозной жидкости'],
+  ['coolant','Антифриз'],
+  ['tensioner','Замена натяжителя'],
+  ['roof','Отключение подъема задней секции люка'],
+  ['clutch','Замена пакета фрикционов АКПП'],
+  ['pads-front','Замена передних тормозных колодок'],
+  ['pads-rear','Замена задних тормозных колодок'],
+  ['driveshaft','Ремонт переднего кардана'],
+  ['intercooler','Замена интеркулера'],
+  ['intake-egr','Обслуживание впуска и EGR'],
+  ['boost-sensor','Замена датчика наддува'],
+  ['exhaust-sensor','Замена датчика температуры ОГ'],
+  ['belt','Замена приводного ремня'],
+  ['crank-seal','Замена переднего сальника коленвала'],
+  ['drains','Чистка дренажей люка'],
+  ['mount','Замена опоры КПП / раздатки'],
+  ['boost-pipe','Замена патрубка наддува']
+ ]);
  const history=new Map();
  for(const p of payments){
   for(const e of p.service_events){
-   const group=history.get(e.key)||{name:e.label,list:[]};
-   group.list.unshift({p,e});
+   if(!historyLabels.has(e.key))continue;
+   const group=history.get(e.key)||{name:historyLabels.get(e.key),list:[]};
+   group.list.unshift(p);
    history.set(e.key,group);
   }
  }
  const stamp=(p,current=true)=>`<span class="num">${reading(p)}</span><span class="num">${current?since(p):"—"}</span><span>${orderLink(p.reference,date(p.date))}</span>`;
- const eventNote=e=>e.note?' <small>· '+esc(e.note)+'</small>':'';
- const log=[...history.values()].sort((a,b)=>b.list[0].p.date.localeCompare(a.list[0].p.date)).map(({name,list})=>{
-  const {p,e}=list[0];
-  const row=`<span>${esc(name)}${list.length>1?' <small>× '+list.length+'</small>':''}${eventNote(e)}</span>${stamp(p)}`;
-  return list.length===1?`<div class="logrow">${row}</div>`:`<details><summary class="logrow">${row}</summary>${list.slice(1).map(({p,e})=>`<div class="logrow muted"><span>${e.note?esc(e.note):'Ранее'}</span>${stamp(p,false)}</div>`).join('')}</details>`;
+ const log=[...history.values()].sort((a,b)=>b.list[0].date.localeCompare(a.list[0].date)).map(({name,list})=>{
+  const latest=list[0];
+  const row=`<span>${esc(name)}${list.length>1?' <small>× '+list.length+'</small>':''}</span>${stamp(latest)}`;
+  return list.length===1?`<div class="logrow">${row}</div>`:`<details><summary class="logrow">${row}</summary>${list.slice(1).map(p=>`<div class="logrow muted"><span>Ранее</span>${stamp(p,false)}</div>`).join('')}</details>`;
  }).join('');
  $('issues').innerHTML=`<div><div class="intervals">${cards.join('')}</div><div id="intervalLog" hidden class="panel"></div></div><section class="condition-group"><div class="issuegrid attention">${alerts}</div></section><section class="condition-group"><h3>История замен и ремонтов</h3><div class="panel service-list"><div class="logrow muted loghead"><span>Работа</span><span>Пробег</span><span>Пройдено${odometer?' на '+date(odometer.date):''}</span><span>Дата</span></div>${log}</div></section>`;
  const buttons=$('issues').querySelectorAll('.interval');
@@ -697,7 +721,7 @@ function renderIssues(){
   out.hidden=opened;
   if(!opened){
    const {name,rows}=intervals[i],gaps=rows.some(r=>r.delta!=null);out.classList.toggle('compact-dates',!gaps);
-   out.innerHTML=`<b>${name} · ${rows.length} ${rows.length===1?'замена':rows.length>=2&&rows.length<=4?'замены':'замен'}</b><div class="logrow muted"><span>Дата</span><span>Пробег</span>${gaps?'<span>Интервал</span>':''}</div>${[...rows].reverse().map(({p,delta})=>`<div class="logrow num"><span>${orderLink(p.reference,date(p.date))}</span><span>${reading(p)}</span>${gaps?'<span>'+km(delta)+'</span>':''}</div>`).join('')}`;
+   out.innerHTML=`<b>${name}</b><div class="logrow muted"><span>Дата</span><span>Пробег</span>${gaps?'<span>Интервал</span>':''}</div>${[...rows].reverse().map(({p,delta})=>`<div class="logrow num"><span>${orderLink(p.reference,date(p.date))}</span><span>${reading(p)}</span>${gaps?'<span>'+km(delta)+'</span>':''}</div>`).join('')}`;
   }
  });
 }
