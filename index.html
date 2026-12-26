@@ -699,7 +699,7 @@ function renderIssues(){
   const row=`<span>${esc(name)}${note}${list.length>1?' <small>× '+list.length+'</small>':''}</span>${stamp(latest)}`;
   return list.length===1?`<div class="logrow">${row}</div>`:`<details><summary class="logrow">${row}</summary>${list.slice(1).map(p=>`<div class="logrow muted"><span>Ранее</span>${stamp(p,false)}</div>`).join('')}</details>`;
  }).join('');
- $('issues').innerHTML=`<div><div class="intervals">${cards.join('')}</div><div id="intervalLog" hidden class="panel"></div></div><section class="condition-group"><div class="issuegrid attention">${alerts}</div></section><section class="condition-group"><h3>История замен и ремонтов</h3><div class="panel service-list"><div class="logrow muted loghead"><span>Работа</span><span>Пробег</span><span>Пройдено${odometer?' на '+date(odometer.date):''}</span><span>Дата</span></div>${log}</div><p class="muted tiny">В журнале приведена только часть результатов диагностики.</p></section>`;
+ $('issues').innerHTML=`<div><div class="intervals">${cards.join('')}</div><div id="intervalLog" hidden class="panel"></div></div><section class="condition-group"><div class="issuegrid attention">${alerts}</div></section><section class="condition-group"><h3>История замен и ремонтов</h3><div class="panel service-list"><div class="logrow muted loghead"><span>Работа</span><span>Пробег</span><span>Пройдено${odometer?' на '+date(odometer.date):''}</span><span>Дата</span></div>${log}</div></section>`;
  const buttons=$('issues').querySelectorAll('.interval');
  buttons.forEach((b,i)=>b.onclick=()=>{
   const opened=b.getAttribute('aria-expanded')==='true',out=$('intervalLog');
