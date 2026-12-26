@@ -427,7 +427,7 @@ License: GPL-2+
 #overview .mod-copy{gap:4px}
 #overview .mod-meta{font-size:12px}
 #yearly{margin-top:8px;font-size:14px}
-.intervals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.intervals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #issues .attention{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 #issues .attention .issue{grid-column:span 2;display:flex;flex-direction:column}
 @media(min-width:931px){#issues .attention .issue:nth-last-child(2):nth-child(3n+1),#issues .attention .issue:last-child:nth-child(3n+2){grid-column:span 3}}
@@ -658,8 +658,23 @@ function renderIssues(){
  }
  const reading=p=>p.odometer_km==null&&p.estimated_odometer_km!=null?'≈ '+km(p.estimated_odometer_km):km(p.odometer_km);
  const intervals=series.filter(item=>Number.isFinite(item.avg));
- const cards=intervals.map(({name,avg},i)=>
-  `<button type="button" class="interval panel" aria-expanded="false" aria-controls="intervalLog" data-series="${i}"><span>${name}</span><strong class="num">${km(avg)}</strong><span class="muted">Средний интервал</span></button>`);
+ const latest=MODEL.mileage[MODEL.mileage.length-1];
+ function addDistance(name,test){
+  const rows=payments.filter(test).map(p=>({p}));
+  if(!rows.length)return;
+  const last=rows[rows.length-1].p;
+  const start=last.odometer_km??last.estimated_odometer_km;
+  const valid=latest&&latest.date>=last.date&&start!=null&&latest.km>=start;
+  const distance=valid?(last.odometer_km==null?'≈ ':'')+km(latest.km-start):'—';
+  intervals.push({name,rows,distance,caption:valid?'После замены · на '+date(latest.date):'Нет данных о пробеге'});
+ }
+ addDistance('Масло АКПП',p=>jobs(p).some(n=>/^Замена масла АКПП/i.test(n))||p.groups.some(g=>g.detail?.facts?.some(f=>/заменено масло АКПП/i.test(f))));
+ const front=p=>jobs(p).some(n=>/^Замена (передних )?тормозных колодок/i.test(n));
+ const rear=p=>jobs(p).some(n=>/^Замена (задних )?тормозных колодок/i.test(n));
+ if(payments.every(p=>front(p)===rear(p)))addDistance('Тормозные колодки',front);
+ else{addDistance('Передние колодки',front);addDistance('Задние колодки',rear)}
+ const cards=intervals.map(({name,avg,distance,caption},i)=>
+  `<button type="button" class="interval panel" aria-expanded="false" aria-controls="intervalLog" data-series="${i}"><span>${name}</span><strong class="num">${distance??km(avg)}</strong><span class="muted">${caption??'Средний интервал'}</span></button>`);
  const alerts=Object.keys(statusColors).filter(k=>k!=='Устранено').flatMap(k=>D.issues.filter(x=>x[1]===k)).map(([title,status,desc,label])=>
  `<article class="issue"><div class="issue-state"><i class="status-dot" style="--c:${statusColors[status]}"></i>${esc(status==='Рекомендации по пробегу'?'Проверить при ТО':status)}</div><h4>${esc(title)}</h4><p>${esc(desc)}</p><div class="tiny muted">${issueOrderLink(label)}</div></article>`).join('');
  const history=new Map();
@@ -690,8 +705,8 @@ function renderIssues(){
   buttons.forEach(x=>x.setAttribute('aria-expanded',String(x===b&&!opened)));
   out.hidden=opened;
   if(!opened){
-   const {name,rows}=intervals[i],gaps=rows.some(r=>r.delta!=null);out.classList.toggle('compact-dates',!gaps);
-   out.innerHTML=`<b>${name}</b><div class="logrow muted"><span>Дата</span><span>Пробег</span>${gaps?'<span>Интервал</span>':''}</div>${[...rows].reverse().map(({p,delta})=>`<div class="logrow num"><span>${orderLink(p.reference,date(p.date))}</span><span>${reading(p)}</span>${gaps?'<span>'+km(delta)+'</span>':''}</div>`).join('')}`;
+   const {name,rows,distance}=intervals[i],gaps=rows.some(r=>r.delta!=null);out.classList.toggle('compact-dates',!gaps);
+   out.innerHTML=`<b>${name}</b>${distance&&latest?'<p class="muted small">Одометр на '+date(latest.date)+' — '+km(latest.km)+'</p>':''}<div class="logrow muted"><span>Дата</span><span>Пробег</span>${gaps?'<span>Интервал</span>':''}</div>${[...rows].reverse().map(({p,delta})=>`<div class="logrow num"><span>${orderLink(p.reference,date(p.date))}</span><span>${reading(p)}</span>${gaps?'<span>'+km(delta)+'</span>':''}</div>`).join('')}`;
   }
  });
 }
